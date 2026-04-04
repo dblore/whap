@@ -2,8 +2,7 @@
 
 `whap` is a command-line log analyser that surfaces errors, anomalies, and
 actionable findings from any log stream. It runs entirely offline with no
-external dependencies — no AI services, no network calls, no telemetry. This
-makes it suitable for regulated environments or air-gapped systems.
+external dependencies — no AI services, no network calls, no telemetry.
 
 Pipe any log source into `whap` and get a structured, colour-coded summary of
 what went wrong and what to do about it. Exit code `1` when findings at `error`
