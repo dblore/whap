@@ -68,11 +68,6 @@ internal/
   rules/       Built-in rule definitions and YAML parser
 ```
 
-### Adding a new analysis backend
-
-Implement the `Analyzer` interface in `internal/analyzer/analyzer.go` and
-wire it up in `cmd/root.go`.
-
 ### Code style
 
 - Only add comments where the behaviour is non-obvious — don't restate what the code does.
