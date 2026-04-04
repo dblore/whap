@@ -53,7 +53,6 @@ Pipe any log source to `whap`, or point it at a file with `--file`. Pass
 | `--file` | `-f` | _(stdin)_ | Path to a log file to analyse |
 | `--rules` | `-r` | `~/.config/whap/rules.yaml` | Path to a custom rules YAML file |
 | `--no-color` | | `false` | Disable coloured output |
-| `--chunk-size` | `-c` | `200` | Lines per analysis chunk |
 
 ### Exit codes
 

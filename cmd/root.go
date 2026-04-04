@@ -18,7 +18,6 @@ import (
 var (
 	filePath  string
 	rulesPath string
-	chunkSize int
 	noColor   bool
 )
 
@@ -40,7 +39,6 @@ Pipe log data to whap or point it at a file:
 
 	rootCmd.Flags().StringVarP(&filePath, "file", "f", "", "path to a log file to analyze")
 	rootCmd.Flags().StringVarP(&rulesPath, "rules", "r", "", "path to a custom rules YAML file (default: ~/.config/whap/rules.yaml if it exists)")
-	rootCmd.Flags().IntVarP(&chunkSize, "chunk-size", "c", chunk.DefaultChunkSize, "number of lines per analysis chunk")
 	rootCmd.Flags().BoolVar(&noColor, "no-color", false, "disable colored output")
 
 	return rootCmd
@@ -66,7 +64,7 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	chunker := chunk.New(chunkSize, chunk.DefaultOverlap)
+	chunker := chunk.New(chunk.DefaultChunkSize, chunk.DefaultOverlap)
 	chunks := chunker.Chunk(lines, reader.SourceName())
 
 	extraPatterns, disableList, err := loadConfig()
