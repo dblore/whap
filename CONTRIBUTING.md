@@ -67,8 +67,3 @@ internal/
   output/      Terminal output formatter
   rules/       Built-in rule definitions and YAML parser
 ```
-
-### Code style
-
-- Only add comments where the behaviour is non-obvious — don't restate what the code does.
-- Keep changes focused — one concern per pull request.
