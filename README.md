@@ -143,6 +143,71 @@ full list of built-in rule names is in
 
 ---
 
+## Architecture — how it ties together
+
+```
+                           main.go
+                              │
+                              ▼
+                        cmd/root.go  (Cobra CLI — flags, orchestration)
+                              │
+              ┌───────────────┼───────────────┐
+              ▼               ▼               ▼
+      internal/input   internal/config  internal/rules
+       (read lines)    (load user YAML) (builtin + custom
+                                         patterns compiled
+                                         to *regexp.Regexp)
+              │               │               │
+              └───────────────┼───────────────┘
+                              │
+                              ▼
+                   internal/chunk
+              (split lines into fixed-size
+               overlapping windows so large
+               logs are never fully in memory)
+                              │
+                              ▼
+                  internal/analyzer
+              (match every line against every
+               enabled pattern; also detect
+               high error-rate, repeated lines,
+               and unrecognised error-like lines)
+                              │
+                              ▼
+                   internal/output
+              (sort findings by severity, render
+               ANSI-coloured summary to stdout)
+                              │
+                              ▼
+                      exit 0 / exit 1
+           (1 when any ERROR or CRITICAL finding)
+```
+
+### Component responsibilities
+
+| Package | Role |
+|---|---|
+| `main.go` | Calls `cmd.NewRootCmd().Execute()` — the only entry point. |
+| `cmd/root.go` | Declares flags (`--file`, `--rules`, `--no-color`), wires every other package together, and drives the analysis loop. |
+| `internal/input` | Reads log lines from **stdin** or a **file** and returns `[]model.LogLine` with sequential line numbers. |
+| `internal/config` | Loads the optional user YAML file (`~/.config/whap/rules.yaml` or `--rules`). Returns extra patterns and a list of built-in rule names to suppress. |
+| `internal/rules` | Embeds `builtin.yaml` (71 rules), parses YAML into `Pattern` structs, and compiles each `pattern` field to a `*regexp.Regexp` at startup. |
+| `internal/chunk` | Splits a flat `[]LogLine` slice into overlapping windows (`chunkSize=200`, `overlap=10`). The last 10 lines of each chunk are repeated as the first 10 lines of the next chunk, so patterns that straddle a boundary are not silently missed. |
+| `internal/analyzer` | `RulesAnalyzer` runs three passes per chunk: ① regex pattern matching, ② statistical anomaly checks (error rate, repeated lines), ③ catch-all for unrecognised error-like lines. Findings are deduplicated by `Rule + Title` key across chunks before rendering. |
+| `internal/model` | Shared value types (`LogLine`, `LogChunk`, `Finding`, `Severity`) — no logic, no dependencies. |
+| `internal/output` | `Pretty` formats findings with ANSI colour codes (or plain text with `--no-color`), prints the severity summary header, and writes matched example lines. |
+
+### Data flow in detail
+
+1. **Input** → `reader.ReadAll()` returns every log line as `[]model.LogLine`.
+2. **Chunking** → `chunker.Chunk()` wraps those lines in `[]model.LogChunk`, each carrying its start/end line numbers and source name.
+3. **Rules assembly** → `config.Load()` merges the user's extra patterns with the output of `rules.BuiltinPatterns()`; disabled rule names are filtered out; the result is passed to `analyzer.NewRulesAnalyzer()`.
+4. **Analysis loop** → `cmd/root.go` iterates over chunks, calling `analyzer.Analyze(ctx, chunk)` on each. Returned `[]model.Finding` slices are merged; duplicates (same `Rule` + `Title`) are collapsed so the same issue is reported only once regardless of how many chunks it appeared in.
+5. **Rendering** → `output.Pretty.Render()` receives the final deduplicated, severity-sorted findings together with the source name and total line count, then writes the report to stdout.
+6. **Exit code** → `cmd/root.go` sets exit code `1` if any finding has severity ≥ `SeverityError`.
+
+---
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md).
