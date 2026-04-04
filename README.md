@@ -19,7 +19,13 @@ whap --file /var/log/syslog
 
 ## Installation
 
-**From source (requires Go 1.26+):**
+**Homebrew (macOS and Linux):**
+
+```sh
+brew install dblore/tap/whap
+```
+
+**Go install (requires Go 1.26+):**
 
 ```sh
 go install github.com/dblore/whap@latest
