@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 
-	"github.com/spf13/cobra"
 	"github.com/dblore/whap/internal/analyzer"
 	"github.com/dblore/whap/internal/chunk"
 	"github.com/dblore/whap/internal/config"
@@ -13,12 +12,12 @@ import (
 	"github.com/dblore/whap/internal/model"
 	"github.com/dblore/whap/internal/output"
 	"github.com/dblore/whap/internal/rules"
+	"github.com/spf13/cobra"
 )
 
 var (
 	filePath  string
 	rulesPath string
-	backend   string
 	chunkSize int
 	noColor   bool
 )
@@ -41,7 +40,6 @@ Pipe log data to whap or point it at a file:
 
 	rootCmd.Flags().StringVarP(&filePath, "file", "f", "", "path to a log file to analyze")
 	rootCmd.Flags().StringVarP(&rulesPath, "rules", "r", "", "path to a custom rules YAML file (default: ~/.config/whap/rules.yaml if it exists)")
-	rootCmd.Flags().StringVarP(&backend, "backend", "b", "rules", "analysis backend to use (rules)")
 	rootCmd.Flags().IntVarP(&chunkSize, "chunk-size", "c", chunk.DefaultChunkSize, "number of lines per analysis chunk")
 	rootCmd.Flags().BoolVar(&noColor, "no-color", false, "disable colored output")
 
@@ -76,13 +74,7 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 		return err
 	}
 
-	var a analyzer.Analyzer
-	switch backend {
-	case "rules":
-		a = analyzer.NewRulesAnalyzer(extraPatterns, disableList)
-	default:
-		return fmt.Errorf("unknown backend %q (available: rules)", backend)
-	}
+	a := analyzer.NewRulesAnalyzer(extraPatterns, disableList)
 
 	// Deduplicate findings across chunks by rule+title.
 	var allFindings []model.Finding

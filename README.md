@@ -48,7 +48,6 @@ Pipe any log source to `whap`, or point it at a file with `--file`. Pass
 | `--rules` | `-r` | `~/.config/whap/rules.yaml` | Path to a custom rules YAML file |
 | `--no-color` | | `false` | Disable coloured output |
 | `--chunk-size` | `-c` | `200` | Lines per analysis chunk |
-| `--backend` | `-b` | `rules` | Analysis backend to use |
 
 ### Exit codes
 

@@ -71,7 +71,7 @@ internal/
 ### Adding a new analysis backend
 
 Implement the `Analyzer` interface in `internal/analyzer/analyzer.go` and
-wire it up with a new `--backend` value in `cmd/root.go`.
+wire it up in `cmd/root.go`.
 
 ### Code style
 
