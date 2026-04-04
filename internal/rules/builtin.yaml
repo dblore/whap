@@ -348,3 +348,173 @@ rules:
     pattern: '(?i)(GC pause|Pause (Young|Full|Mixed)|GC overhead|Allocation Failure|promotion failed|concurrent mode failure|CMS: abort preclean|G1 Humongous Allocation|to-space exhausted)'
     description: The JVM garbage collector is under pressure or pausing excessively.
     suggestion: "Review GC logs (-Xlog:gc). Consider tuning heap size, switching GC algorithms (G1, ZGC, Shenandoah), or reducing object allocation rates."
+
+  # ── Kubernetes ────────────────────────────────────────────────────────────────
+
+  # Pod Lifecycle
+  - name: k8s_image_pull_error
+    severity: error
+    title: Image Pull Error
+    pattern: '(?i)(ImagePullBackOff|ErrImagePull|Back-off pulling image|failed to pull image|not found in registry|unauthorized: authentication required)'
+    description: Kubernetes failed to pull a container image.
+    suggestion: "Verify the image name and tag exist. Check imagePullSecrets for private registries. For ECR, confirm the node IAM role has ecr:GetAuthorizationToken and ecr:BatchGetImage permissions."
+
+  - name: k8s_pod_unschedulable
+    severity: error
+    title: Pod Unschedulable
+    pattern: '(?i)(0/\d+ nodes are available|Insufficient (cpu|memory)|no nodes available|Unschedulable|FailedScheduling|didn.t match Pod.s node affinity)'
+    description: Kubernetes could not schedule a pod onto any node.
+    suggestion: "Check node capacity (kubectl describe nodes), resource requests, taints/tolerations, and node affinity rules. For EKS, verify the node group has capacity or Cluster Autoscaler is running."
+
+  - name: k8s_init_container_failed
+    severity: error
+    title: Init Container Failed
+    pattern: '(?i)(Init:Error|Init:CrashLoopBackOff|init container.*failed|Failed to start init container)'
+    description: One or more init containers failed, preventing the main container from starting.
+    suggestion: "Run 'kubectl logs <pod> -c <init-container-name>' to inspect init container output. Check dependencies the init container is waiting on."
+
+  - name: k8s_liveness_readiness_failed
+    severity: warning
+    title: Liveness / Readiness Probe Failed
+    pattern: '(?i)(Liveness probe failed|Readiness probe failed|probe (timed out|failed)|unhealthy.*probe|back-off.*probe)'
+    description: A pod liveness or readiness probe is failing.
+    suggestion: "Check the probe endpoint is reachable within the pod. Review initialDelaySeconds, timeoutSeconds, and failureThreshold settings. A failing liveness probe triggers a restart; a failing readiness probe removes the pod from Service endpoints."
+
+  - name: k8s_pod_stuck_terminating
+    severity: warning
+    title: Pod Stuck Terminating
+    pattern: '(?i)(stuck.*terminat|Terminating.*timeout|force.?delet.*pod|pod.*not.*terminat)'
+    description: A pod has been in Terminating state longer than expected.
+    suggestion: "Run 'kubectl delete pod <name> --grace-period=0 --force' to force removal. Investigate whether a finalizer is preventing deletion or a volume is not detaching cleanly."
+
+  # Networking
+  - name: k8s_no_endpoints
+    severity: error
+    title: No Endpoints Available
+    pattern: '(?i)(no endpoints available|no Endpoints found|service.*has no endpoints|endpoint.*not found|no backend|upstream not found)'
+    description: A Kubernetes Service has no healthy pod endpoints to route traffic to.
+    suggestion: "Check that pods backing the Service are Running and Ready ('kubectl get endpoints'). Verify the Service selector matches pod labels."
+
+  - name: k8s_ingress_error
+    severity: error
+    title: Ingress / Load Balancer Error
+    pattern: '(?i)(upstream connect error|no healthy upstream|upstream timed out|target.*unhealthy|TargetGroup.*no healthy|ALB.*error|Connection refused.*ingress|SSL_ERROR_RX_RECORD_TOO_LONG)'
+    description: An ingress controller or ALB is unable to reach backend pods.
+    suggestion: "Verify backend pods are Ready and the Service targetPort matches the container port. For ALB Ingress, check target group health in the AWS console and review aws-load-balancer-controller logs."
+
+  - name: k8s_network_policy_drop
+    severity: info
+    title: Network Policy Drop
+    pattern: '(?i)(network.?policy.*drop|packet dropped by policy|traffic.*denied.*policy|calico.*denied|cilium.*dropped)'
+    description: A network policy is dropping traffic between pods or namespaces.
+    suggestion: "Review NetworkPolicy resources in the affected namespace ('kubectl get networkpolicy'). Use 'kubectl describe networkpolicy' to check ingress/egress rules."
+
+  # Storage
+  - name: k8s_pvc_pending
+    severity: error
+    title: PVC Pending
+    pattern: '(?i)(PVC.*Pending|FailedBinding|no persistent volumes available|volume.*not bound|waiting for a volume|storageclass.*not found)'
+    description: A PersistentVolumeClaim is stuck in Pending and cannot be bound to a volume.
+    suggestion: "Run 'kubectl describe pvc <name>' for the full event log. Check that the StorageClass exists and the EBS CSI driver is installed and healthy. Verify the requested storage size and access mode are supported."
+
+  - name: k8s_volume_mount_error
+    severity: error
+    title: Volume Mount Error
+    pattern: '(?i)(FailedMount|FailedAttachVolume|MountVolume.*(failed|error)|AttachVolume.*(failed|error)|unable to mount volumes|volume.*attachment.*failed|Multi-Attach error)'
+    description: Kubernetes failed to attach or mount a volume to a pod.
+    suggestion: "Check 'kubectl describe pod' events. For EBS volumes, confirm the volume is in the same AZ as the node. Multi-Attach errors indicate an EBS volume still attached to a terminated node — check the EC2 console."
+
+  - name: k8s_volume_resize_error
+    severity: warning
+    title: Volume Resize Failed
+    pattern: '(?i)(FailedToExpandVolume|volume expansion failed|resize.*failed|ExpandVolume.*error|FilesystemResizeFailed)'
+    description: An attempt to resize a PersistentVolume failed.
+    suggestion: "Verify the StorageClass has allowVolumeExpansion: true. For EBS, the volume must not be in use by a pod that has not yet been restarted after the resize request."
+
+  # Control Plane
+  - name: k8s_apiserver_error
+    severity: critical
+    title: API Server / etcd Unavailable
+    pattern: '(?i)(etcd cluster is unavailable|etcd.*leader (lost|changed|election)|apiserver.*unreachable|unable to connect to the server|the server is currently unable|EOF.*kube-apiserver)'
+    description: The Kubernetes API server or its etcd backing store is unavailable or degraded.
+    suggestion: "For EKS, check the cluster status in the AWS console and review CloudTrail. Verify VPC connectivity between the managed control plane and your node groups. Check the aws-auth ConfigMap for auth issues."
+
+  - name: k8s_webhook_error
+    severity: error
+    title: Admission Webhook Denied / Failed
+    pattern: '(?i)(admission webhook.*denied|webhook.*failed|ValidatingWebhookConfiguration.*error|MutatingWebhookConfiguration.*error|failed calling webhook)'
+    description: An admission webhook rejected or failed to process a resource.
+    suggestion: "Run 'kubectl describe validatingwebhookconfiguration' to identify the webhook. Check the webhook service is Running and reachable. Consider setting failurePolicy: Ignore during debugging."
+
+  - name: k8s_rbac_denied
+    severity: error
+    title: RBAC Permission Denied
+    pattern: '(?i)(is forbidden: User.*cannot|does not have.*permission|RBAC:.*denied|cannot (get|list|watch|create|delete|patch|update).*forbidden)'
+    description: A Kubernetes RBAC policy denied a requested action.
+    suggestion: "Run 'kubectl auth can-i <verb> <resource> --as=<user>' to verify permissions. Review the ServiceAccount, Role, and RoleBinding or ClusterRoleBinding for the affected workload."
+
+  # Workload Management
+  - name: k8s_rollout_failed
+    severity: error
+    title: Deployment Rollout Failed
+    pattern: '(?i)(ProgressDeadlineExceeded|deployment.*failed to progress|rollout.*failed|ReplicaSet.*timed out|MinimumReplicasUnavailable)'
+    description: A Deployment rollout did not complete within the progress deadline.
+    suggestion: "Run 'kubectl rollout status deployment/<name>' and 'kubectl describe deployment <name>'. Check pod events for the cause — common reasons include image pull errors, failed probes, or insufficient cluster capacity."
+
+  - name: k8s_resource_quota_exceeded
+    severity: error
+    title: Resource Quota Exceeded
+    pattern: '(?i)(exceeded quota|ResourceQuota.*exceeded|is forbidden: exceeded|quota.*exceeded)'
+    description: A resource quota limit has been reached in the namespace.
+    suggestion: "Run 'kubectl describe resourcequota' in the affected namespace. Either increase the quota or reduce resource requests. Consider whether the quota is appropriate for current workload demands."
+
+  - name: k8s_hpa_error
+    severity: warning
+    title: HPA Unable to Scale
+    pattern: '(?i)(FailedGetScale|unable to fetch metrics|HPA.*unable to scale|failed to get.*metrics|metrics.*not available.*HPA|FailedComputeMetricsReplicas)'
+    description: The Horizontal Pod Autoscaler cannot retrieve metrics or apply scaling.
+    suggestion: "Verify the metrics-server is running ('kubectl get pods -n kube-system'). For custom metrics, check the metrics adapter. Ensure the target Deployment exists and has correct resource requests set."
+
+  - name: k8s_pod_disruption_budget
+    severity: warning
+    title: Pod Disruption Budget Violation
+    pattern: '(?i)(Cannot disrupt pod|PodDisruptionBudget|disruption budget.*violated|cannot evict pod.*would violate|insufficient disruptions allowed)'
+    description: An operation was blocked by a PodDisruptionBudget.
+    suggestion: "Check PDB configuration ('kubectl get pdb'). During node drains or rolling updates, ensure enough replicas are available to satisfy the PDB. Consider temporarily adjusting minAvailable if intentionally draining."
+
+  # Helm
+  - name: helm_release_failed
+    severity: error
+    title: Helm Release Failed
+    pattern: '(?i)(Error: UPGRADE FAILED|Error: INSTALLATION FAILED|helm.*release.*failed|FAILED.*helm)'
+    description: A Helm install or upgrade operation failed.
+    suggestion: "Run 'helm status <release>' and 'helm history <release>' to review the failure. Use 'helm rollback <release>' to revert. Check for resource conflicts, webhook denials, or invalid values."
+
+  - name: helm_hook_failed
+    severity: error
+    title: Helm Hook Failed
+    pattern: '(?i)(hook.*failed|pre-install.*failed|post-install.*failed|pre-upgrade.*failed|post-upgrade.*failed|pre-delete.*failed|timed out waiting for.*hook)'
+    description: A Helm hook job failed during install, upgrade, or delete.
+    suggestion: "Inspect the hook job logs ('kubectl logs job/<hook-job-name>'). Hooks often run database migrations or pre-flight checks — check for connectivity or permission issues."
+
+  - name: helm_render_error
+    severity: error
+    title: Helm Template Render Error
+    pattern: '(?i)(Error: template:|error converting YAML to JSON|render error|template.*parse error|error.*executing.*template)'
+    description: Helm failed to render a chart template.
+    suggestion: "Run 'helm template <release> <chart> --values <values.yaml>' locally to reproduce the error. Check for missing required values, type mismatches, or malformed template expressions."
+
+  # EKS
+  - name: eks_node_group_error
+    severity: error
+    title: EKS Node Group Error
+    pattern: '(?i)(NodeCreationFailure|Ec2.*instance.*failed|Auto Scaling.*failed|node.*failed to join|failed to register node|NodeRegistrationChecks|ec2.*launch.*failed)'
+    description: An EKS node group failed to launch or register a node with the cluster.
+    suggestion: "Check the EC2 Auto Scaling group activity history and EC2 launch logs in the AWS console. Verify the node IAM role has the required policies: AmazonEKSWorkerNodePolicy, AmazonEC2ContainerRegistryReadOnly, and AmazonEKS_CNI_Policy."
+
+  - name: eks_auth_error
+    severity: error
+    title: EKS Auth / aws-auth Error
+    pattern: '(?i)(Unauthorized.*aws-auth|configmap/aws-auth|aws-auth.*missing|iam.*not authorized.*eks|AccessDenied.*sts:AssumeRole|Unauthorized.*sts)'
+    description: An IAM or aws-auth ConfigMap authentication error is preventing access to the cluster.
+    suggestion: "Verify the aws-auth ConfigMap maps the correct IAM role ARNs to Kubernetes RBAC groups ('kubectl describe configmap aws-auth -n kube-system'). Ensure node IAM role and any user/role ARNs are present and correctly formatted."
