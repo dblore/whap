@@ -37,20 +37,8 @@ go build -o whap .
 
 ## Usage
 
-### Pipe from stdin
-
-```sh
-kubectl logs my-pod | whap
-journalctl -u nginx | whap
-cat /var/log/app.log | whap
-```
-
-### Analyse a file
-
-```sh
-whap --file /var/log/syslog
-whap -f /var/log/postgresql/postgresql.log
-```
+Pipe any log source to `whap`, or point it at a file with `--file`. Pass
+`--no-color` for plain output in scripts.
 
 ### Flags
 
@@ -73,7 +61,7 @@ whap -f /var/log/postgresql/postgresql.log
 
 ## Built-in rules
 
-`whap` ships with 48 built-in rules across 7 categories:
+`whap` ships with 71 built-in rules across 8 categories:
 
 | Category | Rules |
 |---|---|
@@ -84,6 +72,7 @@ whap -f /var/log/postgresql/postgresql.log
 | Database | 9 |
 | Syslog | 7 |
 | Java | 7 |
+| Kubernetes | 23 |
 
 The full list of rules — including patterns, descriptions, and suggestions — is
 in [`internal/rules/builtin.yaml`](internal/rules/builtin.yaml).
@@ -133,7 +122,7 @@ rules:
 |---|---|---|
 | `name` | Yes | Unique identifier, used in the `disable` list and output. Snake_case. |
 | `pattern` | Yes | Go regular expression matched against each log line. |
-| `severity` | Yes | One of `info`, `warning`, `error`, `critical`. |
+| `severity` | No | One of `info`, `warning`, `error`, `critical`. Defaults to `error`. |
 | `title` | Yes | Short human-readable label shown in output. |
 | `description` | No | Sentence describing what the pattern means. |
 | `suggestion` | No | Actionable guidance shown below the finding. |
