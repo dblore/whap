@@ -1,0 +1,350 @@
+rules:
+  # ── Network ───────────────────────────────────────────────────────────────────
+
+  - name: connection_refused
+    severity: error
+    title: Connection Refused
+    pattern: '(?i)(connection refused|ECONNREFUSED|connect: connection refused)'
+    description: A network connection attempt was refused by the target.
+    suggestion: "Verify the target service is running, check the port, and review firewall/security group rules."
+
+  - name: connection_timeout
+    severity: error
+    title: Connection Timeout
+    pattern: '(?i)(connection timed? ?out|ETIMEDOUT|connect timeout|read timeout|deadline exceeded)'
+    description: A network connection or operation exceeded its timeout.
+    suggestion: "Check network connectivity, DNS resolution, and whether the target service is responsive. Consider increasing timeout values if appropriate."
+
+  - name: connection_reset
+    severity: error
+    title: Connection Reset
+    pattern: '(?i)(connection reset by peer|ECONNRESET|broken pipe|EPIPE)'
+    description: A network connection was unexpectedly closed by the remote end.
+    suggestion: "Check the remote service's health and logs. This often indicates the remote service crashed or has a shorter timeout configured."
+
+  - name: dns_failure
+    severity: error
+    title: DNS Resolution Failure
+    pattern: '(?i)(dns (resolution|lookup) (failed|error)|could not resolve (host|hostname)|NXDOMAIN|no such host|name or service not known)'
+    description: Failed to resolve a hostname to an IP address.
+    suggestion: "Check DNS configuration (/etc/resolv.conf), verify the hostname is correct, and test with dig/nslookup."
+
+  - name: tls_ssl_error
+    severity: error
+    title: TLS/SSL Error
+    pattern: '(?i)(certificate (expired|verify failed|not valid|unknown)|SSL_ERROR|tls handshake (failed|error|timeout)|x509: certificate)'
+    description: A TLS/SSL certificate or handshake error occurred.
+    suggestion: "Check certificate expiration dates, verify the CA chain, and ensure the hostname matches the certificate's SAN/CN."
+
+  - name: high_latency
+    severity: warning
+    title: High Latency / Slow Operation
+    pattern: '(?i)(took \d{4,}ms|latency.{0,20}\d{4,}|request took [5-9]\d{2,}|duration[=:]\s*\d{4,})'
+    description: An operation took significantly longer than expected.
+    suggestion: "Profile the slow operation, check for lock contention, network issues, or resource exhaustion."
+
+  - name: retry
+    severity: warning
+    title: Retry Detected
+    pattern: '(?i)(retrying|retry attempt|retry (in|after)|backoff|will retry|attempt \d+ (of|/))'
+    description: An operation failed and is being retried, indicating transient failures.
+    suggestion: "Investigate the root cause of the transient failures. Frequent retries degrade performance and may indicate an upstream issue."
+
+  # ── System ────────────────────────────────────────────────────────────────────
+
+  - name: oom_killed
+    severity: critical
+    title: Out of Memory
+    pattern: '(?i)(out of memory|oom[_-]?kill|cannot allocate memory|memory allocation failed|OOMKilled)'
+    description: Process was killed or failed due to memory exhaustion.
+    suggestion: "Increase memory limits, check for memory leaks, or optimize memory usage. For Kubernetes, review container resource requests/limits."
+
+  - name: kernel_panic
+    severity: critical
+    title: Kernel Panic / BUG
+    pattern: '(?i)(kernel panic|kernel BUG|general protection fault)'
+    description: A kernel-level crash or protection fault was detected.
+    suggestion: Check dmesg output, review recent kernel module changes, and verify hardware health.
+
+  - name: segfault
+    severity: critical
+    title: Segmentation Fault
+    pattern: '(?i)(segmentation fault|segfault|SIGSEGV|signal 11)'
+    description: A process crashed due to invalid memory access.
+    suggestion: "Check for null pointer dereferences, buffer overflows, or corrupt shared libraries. Run with a debugger or core dump analysis."
+
+  - name: disk_full
+    severity: critical
+    title: Disk Full
+    pattern: '(?i)(no space left on device|disk full|ENOSPC|filesystem is full)'
+    description: A filesystem has run out of available space.
+    suggestion: "Free up disk space, expand the volume, or identify what's consuming space (du -sh /*)."
+
+  - name: data_corruption
+    severity: critical
+    title: Data Corruption
+    pattern: '(?i)(data corruption|corrupt(ed)? (data|file|block|index)|checksum mismatch|integrity check failed)'
+    description: Data integrity issues were detected.
+    suggestion: "Restore from backup if available. Check disk health (smartctl), verify filesystem (fsck), and review recent writes."
+
+  - name: resource_pressure
+    severity: warning
+    title: Resource Pressure
+    pattern: '(?i)(cpu (usage|utilization).{0,20}(9\d|100)%|memory (usage|utilization).{0,20}(9\d|100)%|disk (usage|utilization).{0,20}(9\d|100)%|load average.{0,10}[2-9]\d)'
+    description: "CPU, memory, or disk utilization is at or near capacity."
+    suggestion: "Scale up resources, optimize workloads, or investigate what's consuming resources."
+
+  - name: eviction
+    severity: warning
+    title: Eviction / Node Pressure
+    pattern: '(?i)(evict(ed|ing|ion)|pod was evicted|node.{0,20}pressure|taint.{0,20}unreachable)'
+    description: A pod or process was evicted, typically due to resource pressure on the node.
+    suggestion: "Check node resource usage, set appropriate resource requests/limits, and consider adding capacity."
+
+  # ── Process ───────────────────────────────────────────────────────────────────
+
+  - name: crash_restart
+    severity: error
+    title: Process Crash / Restart Loop
+    pattern: '(?i)(CrashLoopBackOff|back-off restarting failed|restarting failed container|process (exited|died|crashed) with (code|signal|status))'
+    description: A process or container is repeatedly crashing and restarting.
+    suggestion: "Check the process logs for the root cause. For Kubernetes, use 'kubectl describe pod' and 'kubectl logs --previous'."
+
+  - name: panic_fatal
+    severity: error
+    title: Panic / Fatal Error
+    pattern: '(?i)^(panic:|fatal error:|FATAL:|goroutine \d+ \[)'
+    description: Application encountered an unrecoverable error.
+    suggestion: "Review the stack trace below the panic. Common causes: nil pointer dereference, index out of range, deadlock."
+
+  - name: process_error
+    severity: error
+    title: Process / Operation Failed
+    pattern: '(?i)(error: .+failed|failed to (start|stop|open|read|write|bind|listen|connect|create|load|initialize)|cannot (open|read|write|bind|listen|create|start)|unable to (start|open|read|write|bind|listen|connect))'
+    description: A system process or operation encountered a failure.
+    suggestion: "Review the full error message for specifics. Check permissions, resource availability, and dependent services."
+
+  - name: service_down
+    severity: error
+    title: Service Down / Failed
+    pattern: '(?i)(service (exited|failed|not running|unavailable)|unit .+ (failed|entered failed state)|systemd.+failed|job .+ failed)'
+    description: A system service has failed or stopped unexpectedly.
+    suggestion: "Check service status (systemctl status), review its logs (journalctl -u), and verify its dependencies."
+
+  - name: file_not_found
+    severity: error
+    title: File Not Found
+    pattern: '(?i)(no such file or directory|ENOENT|file not found|path not found|FileNotFoundException)'
+    description: A required file or directory does not exist.
+    suggestion: "Verify the file path, check if it was moved or deleted, and review deployment/mount configurations."
+
+  - name: deprecated
+    severity: warning
+    title: Deprecation Warning
+    pattern: '(?i)(deprecated|will be removed in|no longer supported|use .+ instead)'
+    description: Use of a deprecated feature, API, or configuration was detected.
+    suggestion: Migrate to the recommended replacement before the feature is removed.
+
+  - name: config_change
+    severity: info
+    title: Configuration Change
+    pattern: '(?i)(config(uration)? (reload|change|update)|reloading config|HUP signal|SIGHUP)'
+    description: A configuration reload or change was detected.
+    suggestion: "If issues started after this point, the configuration change may be the cause. Review the diff."
+
+  - name: service_restart
+    severity: info
+    title: Service Start/Restart
+    pattern: '(?i)(starting (up|service|server|application)|service (started|stopped|restarted)|listening on|ready to accept connections|server is ready)'
+    description: A service was started or restarted.
+    suggestion: "Note the timestamp - if this is unexpected, investigate why the service restarted."
+
+  # ── Auth & Access ─────────────────────────────────────────────────────────────
+
+  - name: auth_failure
+    severity: error
+    title: Authentication Failure
+    pattern: '(?i)(authentication fail(ure|ed)|login fail(ure|ed)|invalid (user|password|credentials)|failed password|unauthorized login|bad password|access denied for user|failed to authenticate)'
+    description: One or more authentication attempts failed.
+    suggestion: "Check if this is a brute-force attempt (multiple failures from the same source). Review auth logs, consider rate limiting or IP blocking (e.g., fail2ban)."
+
+  - name: permission_denied
+    severity: error
+    title: Permission Denied
+    pattern: '(?i)(permission denied|EACCES|access denied|forbidden|not authorized|unauthorized|403 [Ff]orbidden)'
+    description: An operation was blocked due to insufficient permissions.
+    suggestion: "Review file permissions, user/group ownership, IAM policies, or RBAC configuration."
+
+  - name: invalid_user
+    severity: warning
+    title: Invalid / Unknown User
+    pattern: '(?i)(invalid user|unknown user|no such user|user (unknown|not found)|illegal user|failed login for .+ from)'
+    description: Login attempt with a non-existent user account.
+    suggestion: "This is often a sign of credential stuffing or brute-force attacks. Review the source IPs and consider blocking repeat offenders."
+
+  # ── Database ──────────────────────────────────────────────────────────────────
+
+  - name: db_replication_failure
+    severity: critical
+    title: Replication Failure
+    pattern: '(?i)(replication (stopped|failed|error|broken)|replica (lag|behind|disconnected)|slave (error|stopped|failed)|could not connect to the primary|wal receiver|recovery conflict)'
+    description: Database replication has failed or fallen behind.
+    suggestion: "Check replication status (SHOW SLAVE STATUS / pg_stat_replication). Investigate network connectivity between primary and replica, and review replication logs."
+
+  - name: db_corruption
+    severity: critical
+    title: Database Corruption
+    pattern: '(?i)(InnoDB: corrupt|table .+ is marked as crashed|wrong page type|page checksum mismatch|invalid page in tablespace|database disk image is malformed|could not read block)'
+    description: Database storage corruption was detected.
+    suggestion: "Stop writes immediately. For MySQL run CHECK TABLE / mysqlcheck. For Postgres run pg_dump to assess extent. Restore from backup if necessary."
+
+  - name: database_error
+    severity: error
+    title: Database Error
+    pattern: '(?i)(deadlock (detected|found)|lock wait timeout|too many connections|max_connections|connection pool exhausted|database is locked)'
+    description: A database connectivity or contention issue was detected.
+    suggestion: "Check database connection pool settings, long-running queries/transactions, and database server health."
+
+  - name: db_backup_failure
+    severity: error
+    title: Database Backup Failed
+    pattern: '(?i)(backup (failed|error|aborted)|pg_dump.*(error|failed)|mysqldump.*(error|failed)|wal archiv(ing|al) failed|archive_command failed|base backup failed)'
+    description: A database backup or WAL archival operation failed.
+    suggestion: "Verify backup tool configuration, destination disk space, and credentials. A failed backup means the last known-good restore point may be older than expected."
+
+  - name: db_connection_limit
+    severity: error
+    title: Database Connection Limit Reached
+    pattern: '(?i)(too many connections|max_connections|remaining connection slots are reserved|connection limit exceeded|FATAL: sorry, too many clients)'
+    description: The database has reached its maximum connection limit.
+    suggestion: "Use a connection pooler (PgBouncer, ProxySQL). Review application connection handling for leaks. Consider raising max_connections if hardware allows."
+
+  - name: db_tablespace_full
+    severity: error
+    title: Tablespace / Data Directory Full
+    pattern: '(?i)(tablespace .+ is full|no space left|table .+ is full|The table .+ is full|ibdata.* full|data directory.*full)'
+    description: A database tablespace or data directory has run out of space.
+    suggestion: "Free disk space or expand the volume. For MySQL check ibdata1 growth (enable innodb_file_per_table). For Postgres check pg_database_size()."
+
+  - name: db_transaction_rollback
+    severity: warning
+    title: Transaction Rollback
+    pattern: '(?i)(transaction (rolled back|aborted|conflict)|deadlock detected|ERROR: canceling statement due to conflict|ROLLBACK|roll back transaction)'
+    description: A database transaction was rolled back.
+    suggestion: "Frequent rollbacks indicate contention or application errors. Review long-running transactions, lock ordering, and isolation levels."
+
+  - name: db_slow_query
+    severity: warning
+    title: Slow Query
+    pattern: '(?i)(slow query|query time: [5-9]\d{2,}|Query_time: [1-9]\d*\.\d+|duration: [1-9]\d{3,}|statement timeout|lock timeout exceeded|waited \d+ ms for)'
+    description: One or more database queries exceeded acceptable execution time.
+    suggestion: "Use EXPLAIN ANALYZE to inspect the query plan. Check for missing indexes, table bloat, or lock contention."
+
+  - name: db_aborted_connection
+    severity: warning
+    title: Aborted Database Connection
+    pattern: '(?i)(Aborted connection|Got an error (reading|writing) communication packets|Lost connection to MySQL|could not receive data from client|unexpected EOF on client connection)'
+    description: A client connection was aborted unexpectedly.
+    suggestion: "Check application connection handling and timeout settings (wait_timeout, interactive_timeout). Network instability or connection pool misconfiguration are common causes."
+
+  # ── Syslog ────────────────────────────────────────────────────────────────────
+
+  - name: syslog_emergency
+    severity: critical
+    title: Syslog Emergency
+    pattern: '(?i)\b(EMERG|EMERGENCY|emerg)\b'
+    description: A syslog EMERG message was logged, indicating the system is unusable.
+    suggestion: "EMERG is the highest syslog severity. The system may be unstable. Review surrounding log lines and consider an immediate reboot or failover."
+
+  - name: hardware_error
+    severity: critical
+    title: Hardware / MCE Error
+    pattern: '(?i)(Machine Check Exception|MCE:|hardware error|EDAC|Uncorrected (hardware |memory )?error|I/O error.*dev|end_request.*error|SCSI error|nvme.*error|ata\d+.*error)'
+    description: A hardware or I/O error was reported by the kernel.
+    suggestion: "Check dmesg and /var/log/mcelog. Run smartctl on affected disks. Hardware errors require investigation before they cause data loss."
+
+  - name: syslog_alert
+    severity: error
+    title: Syslog Alert
+    pattern: '(?i)\bALERT\b'
+    description: A syslog ALERT message was logged, indicating immediate action is required.
+    suggestion: "ALERT is the second-highest syslog severity. Identify the source process and investigate immediately."
+
+  - name: sudo_violation
+    severity: error
+    title: Sudo Policy Violation
+    pattern: '(?i)(sudo:.*(NOT in sudoers|command not allowed|user NOT authorized)|pam_unix.*sudo.*authentication failure)'
+    description: A user attempted an unauthorized sudo command.
+    suggestion: "Review /etc/sudoers and sudo logs. Repeated violations may indicate a compromised account or an insider threat."
+
+  - name: ssh_brute_force
+    severity: warning
+    title: SSH Brute Force Attempt
+    pattern: '(?i)(sshd.*(Failed password|Invalid user|authentication failure|maximum authentication attempts)|pam_unix.*sshd.*failure|Disconnected from .* \[preauth\])'
+    description: Multiple failed SSH authentication attempts detected.
+    suggestion: "Consider installing fail2ban or equivalent. Review /etc/ssh/sshd_config (disable password auth, restrict AllowUsers). Check source IPs for blocking."
+
+  - name: cron_failure
+    severity: warning
+    title: Cron Job Failed
+    pattern: '(?i)(CRON.*error|cron.*job.*fail|crontab.*error|(/usr/sbin/cron|crond).*error|CMD.*exited with status [1-9])'
+    description: A scheduled cron job exited with an error.
+    suggestion: "Check the cron job's own output (redirect stderr in crontab). Review the script for environment differences between interactive and cron execution."
+
+  - name: kernel_oom
+    severity: warning
+    title: Kernel OOM Killer Invoked
+    pattern: '(?i)(oom.?killer|Out of memory: Kill process|Killed process \d+|oom_kill_process|memory cgroup out of memory)'
+    description: The kernel OOM killer terminated a process to reclaim memory.
+    suggestion: "Identify which process was killed and why memory was exhausted. Review cgroup memory limits and consider adding swap or increasing RAM."
+
+  # ── Java ──────────────────────────────────────────────────────────────────────
+
+  - name: java_oom
+    severity: critical
+    title: JVM Out of Memory
+    pattern: '(?i)(java\.lang\.OutOfMemoryError|GC overhead limit exceeded|Java heap space|Metaspace|PermGen space|unable to create new native thread)'
+    description: The JVM ran out of heap, metaspace, or native memory.
+    suggestion: "Increase heap with -Xmx, or metaspace with -XX:MaxMetaspaceSize. Use a heap profiler (VisualVM, Eclipse MAT) to identify leaks. Check for class loader leaks in metaspace exhaustion."
+
+  - name: java_fatal_error
+    severity: critical
+    title: JVM Fatal Error
+    pattern: '(A fatal error has been detected by the Java Runtime|hs_err_pid|SIGSEGV.*libjvm|Internal Error \(.*\.cpp)'
+    description: The JVM itself crashed with a fatal internal error.
+    suggestion: "Locate the hs_err_pid<N>.log file in the working directory for a full crash report. Common causes: JVM bug, native library crash, or hardware issue."
+
+  - name: java_exception
+    severity: error
+    title: Java Uncaught Exception
+    pattern: '(Exception in thread|Caused by:|\.exception\.|NullPointerException|IllegalArgumentException|IllegalStateException|ClassCastException|ArrayIndexOutOfBoundsException|StringIndexOutOfBoundsException|NumberFormatException|UnsupportedOperationException)'
+    description: An unhandled Java exception was thrown.
+    suggestion: "Review the full stack trace below this line to identify the root cause. Check for null inputs, incorrect type assumptions, or unexpected state."
+
+  - name: java_stackoverflow
+    severity: error
+    title: JVM Stack Overflow
+    pattern: 'StackOverflowError'
+    description: A Java thread exceeded its stack depth, usually due to infinite recursion.
+    suggestion: "Inspect the stack trace for recursive call patterns. Increase thread stack size with -Xss as a temporary workaround, but fix the recursion."
+
+  - name: java_classload_error
+    severity: error
+    title: Java Class Loading Error
+    pattern: '(ClassNotFoundException|NoClassDefFoundError|ClassFormatError|UnsatisfiedLinkError|NoSuchMethodError|NoSuchFieldError|IncompatibleClassChangeError)'
+    description: The JVM failed to load or resolve a class at runtime.
+    suggestion: "Check for missing JARs on the classpath, version mismatches between compiled and runtime dependencies, or conflicting library versions."
+
+  - name: java_spring_error
+    severity: error
+    title: Spring Application Error
+    pattern: '(BeanCreationException|BeanDefinitionStoreException|NoSuchBeanDefinitionException|ApplicationContext.*failed|HibernateException|JpaSystemException|TransactionSystemException|DataAccessException)'
+    description: A Spring or Hibernate framework error occurred.
+    suggestion: "Check application context configuration, missing beans, failed database migrations, or transaction manager misconfiguration."
+
+  - name: java_gc_overhead
+    severity: warning
+    title: JVM GC Pressure
+    pattern: '(?i)(GC pause|Pause (Young|Full|Mixed)|GC overhead|Allocation Failure|promotion failed|concurrent mode failure|CMS: abort preclean|G1 Humongous Allocation|to-space exhausted)'
+    description: The JVM garbage collector is under pressure or pausing excessively.
+    suggestion: "Review GC logs (-Xlog:gc). Consider tuning heap size, switching GC algorithms (G1, ZGC, Shenandoah), or reducing object allocation rates."

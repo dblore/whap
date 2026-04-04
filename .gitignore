@@ -1,0 +1,16 @@
+# compiled binary
+whap
+
+# macOS
+.DS_Store
+
+# editor/IDE
+.idea/
+.vscode/
+*.swp
+*.swo
+
+# Go
+*.test
+*.out
+coverage.html
