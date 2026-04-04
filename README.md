@@ -76,6 +76,10 @@ Pipe any log source to `whap`, or point it at a file with `--file`. Pass
 The full list of rules — including patterns, descriptions, and suggestions — is
 in [`internal/rules/builtin.yaml`](internal/rules/builtin.yaml).
 
+If a line looks like an error but doesn't match any specific rule, `whap` will
+still flag it as "Unrecognised Error-like Lines". It also always checks for a
+high error rate and repeated identical lines, regardless of rule matches.
+
 ---
 
 ## Custom rules
