@@ -52,6 +52,9 @@ Pipe any log source to `whap`, or point it at a file with `--file`. Pass
 | `--file` | `-f` | _(stdin)_ | Path to a log file to analyse |
 | `--rules` | `-r` | `~/.config/whap/rules.yaml` | Path to a custom rules YAML file |
 | `--no-color` | | `false` | Disable coloured output |
+| `--show-unique-lines` | | `false` | Show all unique matched lines for each finding instead of up to 5 examples |
+| `--show-all-lines` | | `false` | Show every matched line for each finding including duplicates |
+| `--no-truncate` | | `false` | Show full log lines without truncating at 120 characters |
 
 ### Exit codes
 
@@ -59,6 +62,32 @@ Pipe any log source to `whap`, or point it at a file with `--file`. Pass
 |---|---|
 | `0` | No errors or critical findings |
 | `1` | One or more `error` or `critical` findings |
+
+---
+
+## Reading the output
+
+Each finding shows:
+- A severity badge, title, and description
+- The total number of times that pattern matched across the entire file
+- Up to 5 unique example lines by default (lines with identical text are collapsed)
+- An actionable suggestion where available
+
+**Controlling how matched lines are shown:**
+
+By default, `whap` shows up to 5 examples with duplicate text collapsed. Use the flags below to see more:
+
+```sh
+# Show all lines with distinct text
+kubectl logs my-pod | whap --show-unique-lines
+
+# Show every matched line including textual duplicates
+# (useful when timestamps or request IDs differ but the message pattern is the same)
+kubectl logs my-pod | whap --show-all-lines
+
+# Disable the 120-character line truncation
+whap --file app.log --no-truncate
+```
 
 ---
 
