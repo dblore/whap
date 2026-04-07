@@ -34,6 +34,24 @@ func TestFindingString(t *testing.T) {
 	}
 }
 
+func TestLineDisplayMode_ZeroValueIsSample(t *testing.T) {
+	var mode LineDisplayMode
+	if mode != LineDisplaySample {
+		t.Errorf("zero value of LineDisplayMode = %d, want LineDisplaySample (%d)", mode, LineDisplaySample)
+	}
+}
+
+func TestLineDisplayMode_ValuesAreDistinct(t *testing.T) {
+	modes := []LineDisplayMode{LineDisplaySample, LineDisplayUnique, LineDisplayAll}
+	seen := make(map[LineDisplayMode]bool)
+	for _, m := range modes {
+		if seen[m] {
+			t.Errorf("LineDisplayMode value %d is not unique", m)
+		}
+		seen[m] = true
+	}
+}
+
 func TestFindingStringCritical(t *testing.T) {
 	f := Finding{
 		Severity: SeverityCritical,

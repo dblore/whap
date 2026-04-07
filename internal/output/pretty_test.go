@@ -114,6 +114,114 @@ func TestRender_SuggestionRendered(t *testing.T) {
 	}
 }
 
+func TestRender_NoTruncate_ShowsFullLine(t *testing.T) {
+	longLine := strings.Repeat("x", 130)
+	findings := []model.Finding{
+		{
+			Severity:    model.SeverityWarning,
+			Title:       "Long Line Test",
+			Description: "desc",
+			Rule:        "r",
+			Lines: []model.LogLine{
+				{Number: 1, Text: longLine},
+			},
+		},
+	}
+	var buf bytes.Buffer
+	p := NewPretty(&buf, false, true) // noTruncate=true
+	p.Render(findings, "src", 1)
+	got := buf.String()
+	if !strings.Contains(got, longLine) {
+		t.Error("expected full long line to appear when noTruncate=true")
+	}
+	if strings.Contains(got, "...") {
+		t.Error("did not expect truncation ellipsis when noTruncate=true")
+	}
+}
+
+func TestRender_OccurrenceLabel_Sample(t *testing.T) {
+	findings := []model.Finding{
+		{
+			Severity:        model.SeverityError,
+			Title:           "Test",
+			Description:     "desc",
+			Rule:            "r",
+			OccurrenceCount: 20,
+			LineDisplay:     model.LineDisplaySample,
+		},
+	}
+	var buf bytes.Buffer
+	p := NewPretty(&buf, false, false)
+	p.Render(findings, "src", 100)
+	got := buf.String()
+	if !strings.Contains(got, "20 occurrences") {
+		t.Errorf("expected '20 occurrences' in output, got: %q", got)
+	}
+	if !strings.Contains(got, "showing 5 examples") {
+		t.Errorf("expected 'showing 5 examples' label for LineDisplaySample, got: %q", got)
+	}
+}
+
+func TestRender_OccurrenceLabel_Unique(t *testing.T) {
+	findings := []model.Finding{
+		{
+			Severity:        model.SeverityError,
+			Title:           "Test",
+			Description:     "desc",
+			Rule:            "r",
+			OccurrenceCount: 20,
+			LineDisplay:     model.LineDisplayUnique,
+		},
+	}
+	var buf bytes.Buffer
+	p := NewPretty(&buf, false, false)
+	p.Render(findings, "src", 100)
+	got := buf.String()
+	if !strings.Contains(got, "all unique lines") {
+		t.Errorf("expected 'all unique lines' label for LineDisplayUnique, got: %q", got)
+	}
+}
+
+func TestRender_OccurrenceLabel_All(t *testing.T) {
+	findings := []model.Finding{
+		{
+			Severity:        model.SeverityError,
+			Title:           "Test",
+			Description:     "desc",
+			Rule:            "r",
+			OccurrenceCount: 20,
+			LineDisplay:     model.LineDisplayAll,
+		},
+	}
+	var buf bytes.Buffer
+	p := NewPretty(&buf, false, false)
+	p.Render(findings, "src", 100)
+	got := buf.String()
+	if !strings.Contains(got, "all lines shown") {
+		t.Errorf("expected 'all lines shown' label for LineDisplayAll, got: %q", got)
+	}
+}
+
+func TestRender_OccurrenceLabel_SingleOccurrence_Hidden(t *testing.T) {
+	// OccurrenceCount of 1 (or 0) should not render any occurrence label.
+	findings := []model.Finding{
+		{
+			Severity:        model.SeverityError,
+			Title:           "Test",
+			Description:     "desc",
+			Rule:            "r",
+			OccurrenceCount: 1,
+		},
+	}
+	var buf bytes.Buffer
+	p := NewPretty(&buf, false, false)
+	p.Render(findings, "src", 10)
+	got := buf.String()
+	if strings.Contains(got, "occurrences") {
+		t.Errorf("expected no occurrence label for single occurrence, got: %q", got)
+	}
+}
+
 func TestRender_SummaryCountsCorrect(t *testing.T) {
 	findings := []model.Finding{
 		{Severity: model.SeverityError, Title: "e1", Description: "d", Rule: "r1"},

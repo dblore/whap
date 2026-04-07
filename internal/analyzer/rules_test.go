@@ -220,6 +220,71 @@ func TestAnalyze_FindingsSortedBySeverity(t *testing.T) {
 	}
 }
 
+func TestAnalyze_MatchedLineNumbersPopulated(t *testing.T) {
+	pat := customRule("conn_refused", "connection refused", "Connection Refused", rules.SevError)
+	a := &RulesAnalyzer{patterns: []rules.Pattern{pat}}
+	chunk := makeChunk([]string{
+		"connection refused to postgres",
+		"everything is fine",
+		"connection refused to redis",
+	})
+	findings, err := a.Analyze(context.Background(), chunk)
+	if err != nil {
+		t.Fatalf("Analyze() error: %v", err)
+	}
+	var f *model.Finding
+	for i := range findings {
+		if findings[i].Rule == "conn_refused" {
+			f = &findings[i]
+			break
+		}
+	}
+	if f == nil {
+		t.Fatal("expected finding for rule 'conn_refused', got none")
+	}
+	if len(f.MatchedLineNumbers) != 2 {
+		t.Errorf("MatchedLineNumbers len = %d, want 2", len(f.MatchedLineNumbers))
+	}
+	// Lines 1 and 3 should be recorded (1-indexed from makeChunk).
+	want := map[int]bool{1: true, 3: true}
+	for _, n := range f.MatchedLineNumbers {
+		if !want[n] {
+			t.Errorf("unexpected line number %d in MatchedLineNumbers", n)
+		}
+	}
+}
+
+func TestAnalyze_MultipleMatchesSetsAllLines(t *testing.T) {
+	pat := customRule("conn_refused", "connection refused", "Connection Refused", rules.SevError)
+	a := &RulesAnalyzer{patterns: []rules.Pattern{pat}}
+	// 7 matching lines — all should be in Lines (capping happens in root.go, not here).
+	lines := make([]string, 7)
+	for i := range lines {
+		lines[i] = fmt.Sprintf("connection refused to host%d", i)
+	}
+	chunk := makeChunk(lines)
+	findings, err := a.Analyze(context.Background(), chunk)
+	if err != nil {
+		t.Fatalf("Analyze() error: %v", err)
+	}
+	var f *model.Finding
+	for i := range findings {
+		if findings[i].Rule == "conn_refused" {
+			f = &findings[i]
+			break
+		}
+	}
+	if f == nil {
+		t.Fatal("expected finding for rule 'conn_refused', got none")
+	}
+	if len(f.Lines) != 7 {
+		t.Errorf("Lines len = %d, want 7 (capping should not happen in analyzer)", len(f.Lines))
+	}
+	if len(f.MatchedLineNumbers) != 7 {
+		t.Errorf("MatchedLineNumbers len = %d, want 7", len(f.MatchedLineNumbers))
+	}
+}
+
 func TestName(t *testing.T) {
 	a := NewRulesAnalyzer(nil, nil)
 	if a.Name() != "rules" {
