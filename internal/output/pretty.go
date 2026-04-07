@@ -80,6 +80,16 @@ func (p *Pretty) renderFinding(num int, f model.Finding) {
 
 	p.printf("  %s%d.%s %s %s%s%s\n", p.c(dim), num, p.c(reset), badge, p.c(bold), f.Title, p.c(reset))
 	p.printf("     %s\n", f.Description)
+	if f.OccurrenceCount > 1 {
+		switch f.LineDisplay {
+		case model.LineDisplayAll:
+			p.printf("     %s%d occurrences across the file — all lines shown below%s\n", p.c(dim), f.OccurrenceCount, p.c(reset))
+		case model.LineDisplayUnique:
+			p.printf("     %s%d occurrences across the file — all unique lines shown below%s\n", p.c(dim), f.OccurrenceCount, p.c(reset))
+		default:
+			p.printf("     %s%d occurrences across the file — showing 5 examples below%s\n", p.c(dim), f.OccurrenceCount, p.c(reset))
+		}
+	}
 
 	if len(f.Lines) > 0 {
 		p.printf("     %sMatched lines:%s\n", p.c(dim), p.c(reset))

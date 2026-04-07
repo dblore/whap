@@ -65,23 +65,19 @@ func (r *RulesAnalyzer) Analyze(_ context.Context, chunk model.LogChunk) ([]mode
 	}
 
 	for _, m := range matches {
-		exampleLines := m.lines
-		if len(exampleLines) > 5 {
-			exampleLines = exampleLines[:5]
-		}
-
-		desc := m.pattern.Description
-		if len(m.lines) > 1 {
-			desc += fmt.Sprintf(" (found %d occurrences)", len(m.lines))
+		lineNums := make([]int, len(m.lines))
+		for i, l := range m.lines {
+			lineNums[i] = l.Number
 		}
 
 		findings = append(findings, model.Finding{
-			Severity:    model.Severity(m.pattern.Severity),
-			Title:       m.pattern.Title,
-			Description: desc,
-			Lines:       exampleLines,
-			Suggestion:  m.pattern.Suggestion,
-			Rule:        m.pattern.Name,
+			Severity:           model.Severity(m.pattern.Severity),
+			Title:              m.pattern.Title,
+			Description:        m.pattern.Description,
+			Lines:              m.lines,
+			Suggestion:         m.pattern.Suggestion,
+			Rule:               m.pattern.Name,
+			MatchedLineNumbers: lineNums,
 		})
 	}
 
