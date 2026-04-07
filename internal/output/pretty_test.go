@@ -10,7 +10,7 @@ import (
 
 func TestRender_NoFindings(t *testing.T) {
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false)
+	p := NewPretty(&buf, false, false)
 	p.Render(nil, "test.log", 100)
 	got := buf.String()
 	if !strings.Contains(got, "No issues found") {
@@ -32,7 +32,7 @@ func TestRender_SeverityLabels(t *testing.T) {
 		{Severity: model.SeverityInfo, Title: "Info Finding", Description: "desc", Rule: "r4"},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false) // no color so we get plain text
+	p := NewPretty(&buf, false, false) // no color so we get plain text
 	p.Render(findings, "src", 50)
 	got := buf.String()
 
@@ -48,7 +48,7 @@ func TestRender_NoColor_StripsANSI(t *testing.T) {
 		{Severity: model.SeverityError, Title: "Something broke", Description: "desc", Rule: "x"},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false)
+	p := NewPretty(&buf, false, false)
 	p.Render(findings, "src", 10)
 	got := buf.String()
 	if strings.Contains(got, "\033[") {
@@ -61,7 +61,7 @@ func TestRender_WithColor_ContainsANSI(t *testing.T) {
 		{Severity: model.SeverityError, Title: "Something broke", Description: "desc", Rule: "x"},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, true)
+	p := NewPretty(&buf, true, false)
 	p.Render(findings, "src", 10)
 	got := buf.String()
 	if !strings.Contains(got, "\033[") {
@@ -83,7 +83,7 @@ func TestRender_LineTruncationAt120(t *testing.T) {
 		},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false)
+	p := NewPretty(&buf, false, false)
 	p.Render(findings, "src", 1)
 	got := buf.String()
 	// The rendered line should be truncated and end with "..."
@@ -107,7 +107,7 @@ func TestRender_SuggestionRendered(t *testing.T) {
 		},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false)
+	p := NewPretty(&buf, false, false)
 	p.Render(findings, "src", 5)
 	if !strings.Contains(buf.String(), "Do the thing") {
 		t.Error("expected suggestion text in output")
@@ -121,7 +121,7 @@ func TestRender_SummaryCountsCorrect(t *testing.T) {
 		{Severity: model.SeverityWarning, Title: "w1", Description: "d", Rule: "r3"},
 	}
 	var buf bytes.Buffer
-	p := NewPretty(&buf, false)
+	p := NewPretty(&buf, false, false)
 	p.Render(findings, "src", 20)
 	got := buf.String()
 	if !strings.Contains(got, "2 errors") {

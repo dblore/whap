@@ -20,6 +20,7 @@ var (
 	filePath        string
 	rulesPath       string
 	noColor         bool
+	noTruncate      bool
 	showUniqueLines bool
 	showAllLines    bool
 )
@@ -43,6 +44,7 @@ Pipe log data to whap or point it at a file:
 	rootCmd.Flags().StringVarP(&filePath, "file", "f", "", "path to a log file to analyze")
 	rootCmd.Flags().StringVarP(&rulesPath, "rules", "r", "", "path to a custom rules YAML file (default: ~/.config/whap/rules.yaml if it exists)")
 	rootCmd.Flags().BoolVar(&noColor, "no-color", false, "disable colored output")
+	rootCmd.Flags().BoolVar(&noTruncate, "no-truncate", false, "show full matched log lines without truncating at 120 characters")
 	rootCmd.Flags().BoolVar(&showUniqueLines, "show-unique-lines", false, "show all unique matched lines for each finding instead of up to 5 examples")
 	rootCmd.Flags().BoolVar(&showAllLines, "show-all-lines", false, "show every matched line for each finding including duplicates")
 
@@ -165,7 +167,7 @@ func runAnalyze(cmd *cobra.Command, args []string) error {
 	}
 
 	useColor := !noColor && isTerminal()
-	printer := output.NewPretty(os.Stdout, useColor)
+	printer := output.NewPretty(os.Stdout, useColor, noTruncate)
 	printer.Render(allFindings, reader.SourceName(), len(lines))
 
 	for _, f := range allFindings {

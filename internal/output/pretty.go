@@ -21,12 +21,13 @@ const (
 )
 
 type Pretty struct {
-	w     io.Writer
-	color bool
+	w          io.Writer
+	color      bool
+	noTruncate bool
 }
 
-func NewPretty(w io.Writer, color bool) *Pretty {
-	return &Pretty{w: w, color: color}
+func NewPretty(w io.Writer, color bool, noTruncate bool) *Pretty {
+	return &Pretty{w: w, color: color, noTruncate: noTruncate}
 }
 
 func (p *Pretty) Render(findings []model.Finding, source string, totalLines int) {
@@ -95,7 +96,7 @@ func (p *Pretty) renderFinding(num int, f model.Finding) {
 		p.printf("     %sMatched lines:%s\n", p.c(dim), p.c(reset))
 		for _, line := range f.Lines {
 			text := line.Text
-			if len(text) > 120 {
+			if !p.noTruncate && len(text) > 120 {
 				text = text[:117] + "..."
 			}
 			p.printf("     %s%4d │%s %s\n", p.c(dim), line.Number, p.c(reset), text)
